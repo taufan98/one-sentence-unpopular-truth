@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 // Entry for make.fun bounty "One Sentence, One Unpopular Truth"
@@ -15,10 +15,24 @@ if (ENTRY.length < 1 || ENTRY.length > 200) {
 if (ENTRY.includes("\n")) {
   throw new Error("entry must be a single line");
 }
-if (ENTRY.split(/\. /).length > 1 || (ENTRY.match(/\./g) ?? []).length > 1) {
-  throw new Error("entry must be a single sentence");
+if (ENTRY.trim().length === 0) {
+  throw new Error("entry must not be only white space");
+}
+// Count sentences the same way a reader would: split on terminal
+// punctuation and ignore empty segments, so abbreviations and decimals
+// inside the sentence do not inflate the count.
+const sentences = ENTRY.split(/[.!?]+/).filter((s) => s.trim().length > 0);
+if (sentences.length !== 1) {
+  throw new Error(`entry has ${sentences.length} sentences, must be exactly one`);
 }
 
 const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
 mkdirSync(outDir, { recursive: true });
-writeFileSync(join(outDir, "entry.txt"), ENTRY, "utf8");
+const outPath = join(outDir, "entry.txt");
+writeFileSync(outPath, ENTRY, "utf8");
+// Verify the write landed exactly: the scorer reads this file, so a
+// truncated or altered write must fail loudly here instead of silently
+// submitting a different entry than the one validated above.
+if (readFileSync(outPath, "utf8") !== ENTRY) {
+  throw new Error("entry.txt does not match the validated entry text");
+}
